@@ -2958,6 +2958,41 @@ bool get kUseCompatibleUiMode =>
 
 bool get isWin10 => windowsBuildNumber.windowsVersion == WindowsTarget.w10;
 
+/// Strip duplicated http(s) scheme prefixes, e.g. `https://https://host`
+/// or `https://https//host`, keeping only the last scheme.
+/// Bare host strings are returned unchanged (no scheme is added).
+String normalizeApiServer(String raw) {
+  var rest = raw.trim();
+  var scheme = '';
+  while (true) {
+    final lower = rest.toLowerCase();
+    String s;
+    int n;
+    if (lower.startsWith('https://')) {
+      s = 'https://';
+      n = 8;
+    } else if (lower.startsWith('https//') || lower.startsWith('https:/')) {
+      s = 'https://';
+      n = 7;
+    } else if (lower.startsWith('http://')) {
+      s = 'http://';
+      n = 7;
+    } else if (lower.startsWith('http//') || lower.startsWith('http:/')) {
+      s = 'http://';
+      n = 6;
+    } else {
+      break;
+    }
+    scheme = s;
+    rest = rest.substring(n);
+    while (rest.startsWith('/')) {
+      rest = rest.substring(1);
+    }
+  }
+  if (scheme.isEmpty || rest.isEmpty) return raw.trim();
+  return scheme + rest;
+}
+
 class ServerConfig {
   late String idServer;
   late String relayServer;
@@ -2968,7 +3003,7 @@ class ServerConfig {
       {String? idServer, String? relayServer, String? apiServer, String? key}) {
     this.idServer = idServer?.trim() ?? '';
     this.relayServer = relayServer?.trim() ?? '';
-    this.apiServer = apiServer?.trim() ?? '';
+    this.apiServer = normalizeApiServer(apiServer ?? '');
     this.key = key?.trim() ?? '';
   }
 
@@ -2987,7 +3022,7 @@ class ServerConfig {
     }
     idServer = json['host'] ?? '';
     relayServer = json['relay'] ?? '';
-    apiServer = json['api'] ?? '';
+    apiServer = normalizeApiServer(json['api'] ?? '');
     key = json['key'] ?? '';
   }
 
@@ -3009,7 +3044,7 @@ class ServerConfig {
   ServerConfig.fromOptions(Map<String, dynamic> options)
       : idServer = options['custom-rendezvous-server'] ?? "",
         relayServer = options['relay-server'] ?? "",
-        apiServer = options['api-server'] ?? "",
+        apiServer = normalizeApiServer(options['api-server'] ?? ""),
         key = options['key'] ?? "";
 }
 
@@ -3632,7 +3667,7 @@ Future<bool> setServerConfig(
 
   config.idServer = removeEndSlash(config.idServer.trim());
   config.relayServer = removeEndSlash(config.relayServer.trim());
-  config.apiServer = removeEndSlash(config.apiServer.trim());
+  config.apiServer = removeEndSlash(normalizeApiServer(config.apiServer));
   config.key = config.key.trim();
   if (controllers != null) {
     controllers[0].text = config.idServer;

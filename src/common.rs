@@ -1296,6 +1296,34 @@ pub fn get_api_server(api: String, custom: String) -> String {
     res
 }
 
+/// Strip duplicated http(s) scheme prefixes from user-supplied API server URLs.
+/// Fixes configs like `https://https://host:port` or `https://https//host:port`.
+/// Bare host strings are returned unchanged (no scheme is added).
+fn normalize_api_server(raw: &str) -> String {
+    let mut rest = raw.trim();
+    let mut scheme = "";
+    loop {
+        let lower = rest.to_ascii_lowercase();
+        let (s, next) = if lower.starts_with("https://") {
+            ("https://", &rest[8..])
+        } else if lower.starts_with("https//") || lower.starts_with("https:/") {
+            ("https://", &rest[7..])
+        } else if lower.starts_with("http://") {
+            ("http://", &rest[7..])
+        } else if lower.starts_with("http//") || lower.starts_with("http:/") {
+            ("http://", &rest[6..])
+        } else {
+            break;
+        };
+        scheme = s;
+        rest = next.trim_start_matches('/');
+    }
+    if scheme.is_empty() || rest.is_empty() {
+        return raw.trim().to_owned();
+    }
+    format!("{scheme}{rest}")
+}
+
 fn get_api_server_(api: String, custom: String) -> String {
     #[cfg(windows)]
     if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
@@ -1304,7 +1332,7 @@ fn get_api_server_(api: String, custom: String) -> String {
         }
     }
     if !api.is_empty() {
-        return api.to_owned();
+        return normalize_api_server(&api);
     }
     let s0 = get_custom_rendezvous_server(custom);
     if !s0.is_empty() {

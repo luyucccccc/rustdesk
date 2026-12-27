@@ -205,7 +205,51 @@ diff --git a/src/common.rs b/src/common.rs
      let (request, url) =
          hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
      let proxy_conf = Config::get_socks();
-@@ -1317,7 +1320,7 @@
+@@ -1293,6 +1296,34 @@
+     res
+ }
+ 
++/// Strip duplicated http(s) scheme prefixes from user-supplied API server URLs.
++/// Fixes configs like `https://https://host:port` or `https://https//host:port`.
++/// Bare host strings are returned unchanged (no scheme is added).
++fn normalize_api_server(raw: &str) -> String {
++    let mut rest = raw.trim();
++    let mut scheme = "";
++    loop {
++        let lower = rest.to_ascii_lowercase();
++        let (s, next) = if lower.starts_with("https://") {
++            ("https://", &rest[8..])
++        } else if lower.starts_with("https//") || lower.starts_with("https:/") {
++            ("https://", &rest[7..])
++        } else if lower.starts_with("http://") {
++            ("http://", &rest[7..])
++        } else if lower.starts_with("http//") || lower.starts_with("http:/") {
++            ("http://", &rest[6..])
++        } else {
++            break;
++        };
++        scheme = s;
++        rest = next.trim_start_matches('/');
++    }
++    if scheme.is_empty() || rest.is_empty() {
++        return raw.trim().to_owned();
++    }
++    format!("{scheme}{rest}")
++}
++
+ fn get_api_server_(api: String, custom: String) -> String {
+     #[cfg(windows)]
+     if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
+@@ -1301,7 +1332,7 @@
+         }
+     }
+     if !api.is_empty() {
+-        return api.to_owned();
++        return normalize_api_server(&api);
+     }
+     let s0 = get_custom_rendezvous_server(custom);
+     if !s0.is_empty() {
+@@ -1317,7 +1348,7 @@
              return format!("http://{}", s);
          }
      }
@@ -228,6 +272,87 @@ diff --git a/src/updater.rs b/src/updater.rs
      // On macOS, auto-update is handled by check_update_as_root() in the service process.
      // The shared check_update() path is only used for manual update checks from the GUI.
      #[cfg(target_os = "macos")]
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -2958,6 +2958,41 @@
+ 
+ bool get isWin10 => windowsBuildNumber.windowsVersion == WindowsTarget.w10;
+ 
++/// Strip duplicated http(s) scheme prefixes, e.g. `https://https://host`
++/// or `https://https//host`, keeping only the last scheme.
++/// Bare host strings are returned unchanged (no scheme is added).
++String normalizeApiServer(String raw) {
++  var rest = raw.trim();
++  var scheme = '';
++  while (true) {
++    final lower = rest.toLowerCase();
++    String s;
++    int n;
++    if (lower.startsWith('https://')) {
++      s = 'https://';
++      n = 8;
++    } else if (lower.startsWith('https//') || lower.startsWith('https:/')) {
++      s = 'https://';
++      n = 7;
++    } else if (lower.startsWith('http://')) {
++      s = 'http://';
++      n = 7;
++    } else if (lower.startsWith('http//') || lower.startsWith('http:/')) {
++      s = 'http://';
++      n = 6;
++    } else {
++      break;
++    }
++    scheme = s;
++    rest = rest.substring(n);
++    while (rest.startsWith('/')) {
++      rest = rest.substring(1);
++    }
++  }
++  if (scheme.isEmpty || rest.isEmpty) return raw.trim();
++  return scheme + rest;
++}
++
+ class ServerConfig {
+   late String idServer;
+   late String relayServer;
+@@ -2968,7 +3003,7 @@
+       {String? idServer, String? relayServer, String? apiServer, String? key}) {
+     this.idServer = idServer?.trim() ?? '';
+     this.relayServer = relayServer?.trim() ?? '';
+-    this.apiServer = apiServer?.trim() ?? '';
++    this.apiServer = normalizeApiServer(apiServer ?? '');
+     this.key = key?.trim() ?? '';
+   }
+ 
+@@ -2987,7 +3022,7 @@
+     }
+     idServer = json['host'] ?? '';
+     relayServer = json['relay'] ?? '';
+-    apiServer = json['api'] ?? '';
++    apiServer = normalizeApiServer(json['api'] ?? '');
+     key = json['key'] ?? '';
+   }
+ 
+@@ -3009,7 +3044,7 @@
+   ServerConfig.fromOptions(Map<String, dynamic> options)
+       : idServer = options['custom-rendezvous-server'] ?? "",
+         relayServer = options['relay-server'] ?? "",
+-        apiServer = options['api-server'] ?? "",
++        apiServer = normalizeApiServer(options['api-server'] ?? ""),
+         key = options['key'] ?? "";
+ }
+ 
+@@ -3632,7 +3667,7 @@
+ 
+   config.idServer = removeEndSlash(config.idServer.trim());
+   config.relayServer = removeEndSlash(config.relayServer.trim());
+-  config.apiServer = removeEndSlash(config.apiServer.trim());
++  config.apiServer = removeEndSlash(normalizeApiServer(config.apiServer));
+   config.key = config.key.trim();
+   if (controllers != null) {
+     controllers[0].text = config.idServer;
 diff --git a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
 +++ b/Cargo.toml
