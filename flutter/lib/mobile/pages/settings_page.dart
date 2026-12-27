@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:get/get.dart';
@@ -809,9 +810,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             ),
           if (!disabledSettings && !_hideNetwork && !_hideWebSocket)
             SettingsTile(
-              title: Text(translate('WebSocket Port')),
-              subtitle: Text(
-                  _webSocketPort.isEmpty ? '443 (default)' : _webSocketPort),
+              title: Text(
+                  '${translate('WebSocket Port')} (${_webSocketPort.isEmpty ? '443 (default)' : _webSocketPort})'),
               leading: Icon(Icons.web_asset_outlined),
               onPressed: (context) async {
                 final port =
