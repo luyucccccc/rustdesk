@@ -138,14 +138,14 @@ jobs:
         run: python res/update/generate_update_metadata.py check-key
 
   generate-bridge:
-    if: contains(env.TARGETS, 'windows') || contains(env.TARGETS, 'android') || contains(env.TARGETS, 'linux')
+    if: contains(inputs.targets, 'windows') || contains(inputs.targets, 'android') || contains(inputs.targets, 'linux')
     needs: [validate-update-metadata-keys]
     uses: ./.github/workflows/bridge.yml
     with:
       use-cache: ${{ !inputs.upload-artifact }}
 
   build-RustDeskTempTopMostWindow:
-    if: contains(env.TARGETS, 'windows')
+    if: contains(inputs.targets, 'windows')
     needs: [validate-update-metadata-keys]
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     strategy:
@@ -163,7 +163,7 @@ jobs:
       platform: ${{ matrix.job.platform }}
       target_version: Windows10
   build-for-windows-flutter:
-    if: contains(env.TARGETS, 'windows')
+    if: contains(inputs.targets, 'windows')
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: ${{ matrix.job.os }}
@@ -606,7 +606,7 @@ jobs:
             ./SignOutput/rustdesk-*.msi
 
   build-rustdesk-android:
-    if: contains(env.TARGETS, 'android')
+    if: contains(inputs.targets, 'android')
     needs: [generate-bridge]
     name: build rustdesk android apk ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
@@ -909,7 +909,7 @@ jobs:
           path: signed-apk/rustdesk-*.apk
 
   build-rustdesk-linux:
-    if: contains(env.TARGETS, 'linux')
+    if: contains(inputs.targets, 'linux')
     needs: [generate-bridge]
     name: build rustdesk linux ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.on }}
