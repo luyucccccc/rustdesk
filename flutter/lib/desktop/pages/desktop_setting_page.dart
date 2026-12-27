@@ -1953,6 +1953,25 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                     'Use WebSocket',
                     '${translate('websocket_tip')}\n\n${translate('server-oss-not-support-tip')}',
                     kOptionAllowWebSocket),
+              if (!hideWebSocket)
+                listTile(
+                  icon: Icons.web_asset_outlined,
+                  title: 'WebSocket Port',
+                  trailing: Text(bind.mainGetOptionSync(key: kOptionWebSocketPort)
+                          .isEmpty
+                      ? '443 (default)'
+                      : bind.mainGetOptionSync(key: kOptionWebSocketPort)),
+                  onTap: () async {
+                    final port = await showWebSocketPortDialog(
+                        bind.mainGetOptionSync(key: kOptionWebSocketPort));
+                    if (port != null) {
+                      await bind.mainSetOption(
+                          key: kOptionWebSocketPort, value: port);
+                      setState(() {});
+                    }
+                  },
+                ),
+
               if (!isWeb)
                 futureBuilder(
                   future: bind.mainIsUsingPublicServer(),
@@ -3454,3 +3473,53 @@ void changeSocks5Proxy() async {
 }
 
 //#endregion
+
+Future<String?> showWebSocketPortDialog(String current) async {
+  final controller = TextEditingController(text: current);
+  String? result;
+  String? error;
+  await gFFI.dialogManager.show((setState, close, context) {
+    submit() {
+      final text = controller.text.trim();
+      if (text.isNotEmpty) {
+        final port = int.tryParse(text);
+        if (port == null || port < 1 || port > 65535) {
+          setState(() => error = 'Port must be 1 - 65535');
+          return;
+        }
+      }
+      result = text;
+      close();
+    }
+
+    return CustomAlertDialog(
+      title: Text(translate('WebSocket Port')),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 360),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^[0-9]{0,5}$')),
+              ],
+              decoration: InputDecoration(
+                hintText: '16666 (default: 443)',
+                errorText: error,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: close, child: Text(translate('Cancel'))),
+        ElevatedButton(onPressed: submit, child: Text(translate('OK'))),
+      ],
+      onCancel: close,
+    );
+  });
+  return result;
+}

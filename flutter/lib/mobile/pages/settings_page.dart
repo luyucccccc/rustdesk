@@ -85,6 +85,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
   var _enableRecordSession = false;
   var _enableHardwareCodec = false;
   var _allowWebSocket = false;
+  var _webSocketPort = "";
   var _autoRecordIncomingSession = false;
   var _autoRecordOutgoingSession = false;
   var _allowAutoDisconnect = false;
@@ -123,6 +124,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     _enableHardwareCodec = option2bool(kOptionEnableHwcodec,
         bind.mainGetOptionSync(key: kOptionEnableHwcodec));
     _allowWebSocket = mainGetBoolOptionSync(kOptionAllowWebSocket);
+    _webSocketPort = bind.mainGetOptionSync(key: kOptionWebSocketPort);
     _allowInsecureTlsFallback =
         mainGetBoolOptionSync(kOptionAllowInsecureTLSFallback);
     _disableUdp = bind.mainGetOptionSync(key: kOptionDisableUdp) == 'Y';
@@ -805,6 +807,23 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                       });
                     },
             ),
+          if (!disabledSettings && !_hideNetwork && !_hideWebSocket)
+            SettingsTile(
+              title: Text(translate('WebSocket Port')),
+              subtitle: Text(
+                  _webSocketPort.isEmpty ? '443 (default)' : _webSocketPort),
+              leading: Icon(Icons.web_asset_outlined),
+              onPressed: (context) async {
+                final port =
+                    await showWebSocketPortDialog(context, _webSocketPort);
+                if (port != null) {
+                  await bind.mainSetOption(
+                      key: kOptionWebSocketPort, value: port);
+                  setState(() => _webSocketPort = port);
+                }
+              },
+            ),
+
           if (!_isUsingPublicServer)
             SettingsTile.switchTile(
               title: Text(translate('Allow insecure TLS fallback')),
@@ -1473,6 +1492,51 @@ SettingsTile _getPopupDialogRadioEntry({
     value: Padding(
       padding: EdgeInsets.symmetric(vertical: 8),
       child: Obx(() => Text(translate(valueText.value))),
+    ),
+  );
+}
+
+Future<String?> showWebSocketPortDialog(
+    BuildContext context, String current) async {
+  final controller = TextEditingController(text: current);
+  String? error;
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(translate('WebSocket Port')),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'^[0-9]{0,5}$')),
+        ],
+        decoration: InputDecoration(
+          hintText: '16666 (default: 443)',
+          errorText: error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(translate('Cancel')),
+        ),
+        TextButton(
+          onPressed: () {
+            final text = controller.text.trim();
+            if (text.isNotEmpty) {
+              final port = int.tryParse(text);
+              if (port == null || port < 1 || port > 65535) {
+                error = 'Port must be 1 - 65535';
+                (dialogContext as Element).markNeedsBuild();
+                return;
+              }
+            }
+            Navigator.pop(dialogContext, text);
+          },
+          child: Text(translate('OK')),
+        ),
+      ],
     ),
   );
 }
