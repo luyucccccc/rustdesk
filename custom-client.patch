@@ -545,6 +545,18 @@ diff --git a/flutter/android/app/src/main/res/values/ic_launcher_background.xml 
 +    <color name="ic_launcher_background">#1F1F1F</color>
  </resources>
 \ No newline at end of file
+diff --git a/flutter/android/app/src/main/kotlin/ffi.kt b/flutter/android/app/src/main/kotlin/ffi.kt
+--- a/flutter/android/app/src/main/kotlin/ffi.kt
++++ b/flutter/android/app/src/main/kotlin/ffi.kt
+@@ -5,7 +5,7 @@
+ import android.content.Context
+ import java.nio.ByteBuffer
+ 
+-import com.carriez.flutter_hbb.RdClipboardManager
++import com.relaydesk.remote.RdClipboardManager
+ 
+ object FFI {
+     init {
 diff --git a/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/AudioRecordHandle.kt b/flutter/android/app/src/main/kotlin/com/relaydesk/remote/AudioRecordHandle.kt
 similarity index 95%
 rename from flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/AudioRecordHandle.kt
