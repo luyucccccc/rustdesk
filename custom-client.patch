@@ -557,6 +557,88 @@ diff --git a/flutter/android/app/src/main/kotlin/ffi.kt b/flutter/android/app/sr
  
  object FFI {
      init {
+diff --git a/libs/portable/Cargo.toml b/libs/portable/Cargo.toml
+--- a/libs/portable/Cargo.toml
++++ b/libs/portable/Cargo.toml
+@@ -2,7 +2,7 @@
+ name = "rustdesk-portable-packer"
+ version = "1.5.5"
+ edition = "2021"
+-description = "RustDesk Remote Desktop"
++description = "RelayDesk Remote Desktop"
+ 
+ # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+ 
+@@ -27,10 +27,10 @@
+ native-windows-gui = {version = "1.0", default-features = false, features = ["animation-timer", "image-decoder"]}
+ 
+ [package.metadata.winres]
+-LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
+-ProductName = "RustDesk"
++LegalCopyright = "Copyright © 2026 RelayDesk. All rights reserved."
++ProductName = "RelayDesk"
+ OriginalFilename = "rustdesk.exe"
+-FileDescription = "RustDesk Remote Desktop"
++FileDescription = "RelayDesk Remote Desktop"
+ #ProductVersion = ""
+ 
+ [target.'cfg(target_os="windows")'.build-dependencies]
+diff --git a/res/msi/Package/Language/Package.en-us.wxl b/res/msi/Package/Language/Package.en-us.wxl
+--- a/res/msi/Package/Language/Package.en-us.wxl
++++ b/res/msi/Package/Language/Package.en-us.wxl
+@@ -10,13 +10,13 @@
+ 	<!-- General strings -->
+ 	<String Id="DowngradeError" Value="A newer version of [ProductName] is already installed." />
+ 
+-	<String Id="AR_Comment" Value="RustDesk" />
++	<String Id="AR_Comment" Value="RelayDesk" />
+ 
+-	<String Id="F_App" Value="RustDesk" />
+-	<String Id="F_App_Desc" Value="RustDesk - Main programs installations." />
++	<String Id="F_App" Value="RelayDesk" />
++	<String Id="F_App_Desc" Value="RelayDesk - Main programs installations." />
+ 
+-	<String Id="SC_Uninstall" Value="Uninstall RustDesk" />
+-	<String Id="SC_Uninstall_Desc" Value="Removes RustDesk or parts of it from the computer" />
++	<String Id="SC_Uninstall" Value="Uninstall RelayDesk" />
++	<String Id="SC_Uninstall_Desc" Value="Removes RelayDesk or parts of it from the computer" />
+ 
+ 	<!-- Client related strings -->
+ 	<String Id="F_Client" Value="Client" />
+@@ -24,18 +24,18 @@
+ 	<String Id="F_LAVFilters" Value="LAV Filters" />
+ 	<String Id="F_LAVFilters_Desc" Value="Recommended directshow filters for best audio and video playback experience." />
+ 
+-	<String Id="SC_Client" Value="RustDesk" />
+-	<String Id="SC_Client_Desc" Value="Start RustDesk." />
++	<String Id="SC_Client" Value="RelayDesk" />
++	<String Id="SC_Client_Desc" Value="Start RelayDesk." />
+ 
+-	<String Id="SC_Client_Tray" Value="RustDesk Tray" />
+-	<String Id="SC_Client_Tray_Desc" Value="Start RustDesk tray." />
++	<String Id="SC_Client_Tray" Value="RelayDesk Tray" />
++	<String Id="SC_Client_Tray_Desc" Value="Start RelayDesk tray." />
+ 
+ 	<!-- Server related strings -->
+ 	<String Id="F_Server" Value="Server" />
+-	<String Id="F_Server_Desc" Value="The server part of RustDesk. Provides the MediaLibrary and other services." />
++	<String Id="F_Server_Desc" Value="The server part of RelayDesk. Provides the MediaLibrary and other services." />
+ 
+-	<String Id="Service_DisplayName" Value="RustDesk Service" />
+-	<String Id="Service_Description" Value="This service runs the RustDesk Server." />
++	<String Id="Service_DisplayName" Value="RelayDesk Service" />
++	<String Id="Service_Description" Value="This service runs the RelayDesk Server." />
+ 
+ 	<!-- Launch Conditions -->
+ 	<String Id="LC_OS" Value="[ProductName] requires minimum Windows 7 / 2008 R2 as operating system." />
+@@ -47,6 +47,6 @@
+ 
+ 	<String Id="MyInstallDirDlgDesktopShortcuts" Value="Create desktop icon" />
+ 	<String Id="MyInstallDirDlgStartMenuShortcuts" Value="Create start menu shortcuts" />
+-	<String Id="MyInstallDirDlgPrinter" Value="Install RustDesk Printer" />
++	<String Id="MyInstallDirDlgPrinter" Value="Install RelayDesk Printer" />
+ 
+ </WixLocalization>
 diff --git a/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/AudioRecordHandle.kt b/flutter/android/app/src/main/kotlin/com/relaydesk/remote/AudioRecordHandle.kt
 similarity index 95%
 rename from flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/AudioRecordHandle.kt
