@@ -10,7 +10,7 @@ diff --git a/src/config.rs b/src/config.rs
  }
  
  type Size = (i32, i32, i32, i32);
-@@ -68,11 +68,14 @@
+@@ -68,18 +68,25 @@
      static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
      pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
      pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
@@ -23,7 +23,40 @@ diff --git a/src/config.rs b/src/config.rs
 +    pub static ref DEFAULT_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([
 +        ("allow-websocket".to_owned(), "Y".to_owned()),
 +        ("disable-udp".to_owned(), "Y".to_owned()),
++        ("enable-check-update".to_owned(), "N".to_owned()),
++        ("allow-auto-update".to_owned(), "N".to_owned()),
 +    ]));
      pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
      pub static ref DEFAULT_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
      pub static ref OVERWRITE_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+     pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+     pub static ref OVERWRITE_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+     pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+-    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
++    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([
++        ("hide-powered-by-me".to_owned(), "Y".to_owned()),
++    ]));
+ }
+ 
+ #[cfg(target_os = "android")]
+@@ -113,7 +120,7 @@
+     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
+ ];
+ 
+-pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];
++pub const RENDEZVOUS_SERVERS: &[&str] = &["127.0.0.1"];
+ pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";
+ 
+ pub const RENDEZVOUS_PORT: i32 = 21116;
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -508,7 +508,7 @@
+ pub const VER_TYPE_RUSTDESK_SERVER: &str = "rustdesk-server";
+ 
+ pub fn version_check_request(typ: String) -> (VersionCheckRequest, String) {
+-    const URL: &str = "https://api.rustdesk.com/version/latest";
++    const URL: &str = "";
+ 
+     use sysinfo::System;
+     let system = System::new();
