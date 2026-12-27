@@ -95,7 +95,14 @@ diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/d
 diff --git a/flutter/lib/mobile/pages/settings_page.dart b/flutter/lib/mobile/pages/settings_page.dart
 --- a/flutter/lib/mobile/pages/settings_page.dart
 +++ b/flutter/lib/mobile/pages/settings_page.dart
-@@ -85,6 +85,7 @@
+@@ -4,5 +4,6 @@
+ import 'dart:typed_data';
+ 
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
+ import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
+ import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+@@ -85,6 +86,7 @@
    var _enableRecordSession = false;
    var _enableHardwareCodec = false;
    var _allowWebSocket = false;
@@ -103,7 +110,7 @@ diff --git a/flutter/lib/mobile/pages/settings_page.dart b/flutter/lib/mobile/pa
    var _autoRecordIncomingSession = false;
    var _autoRecordOutgoingSession = false;
    var _allowAutoDisconnect = false;
-@@ -123,6 +124,7 @@
+@@ -123,6 +125,7 @@
      _enableHardwareCodec = option2bool(kOptionEnableHwcodec,
          bind.mainGetOptionSync(key: kOptionEnableHwcodec));
      _allowWebSocket = mainGetBoolOptionSync(kOptionAllowWebSocket);
@@ -111,15 +118,14 @@ diff --git a/flutter/lib/mobile/pages/settings_page.dart b/flutter/lib/mobile/pa
      _allowInsecureTlsFallback =
          mainGetBoolOptionSync(kOptionAllowInsecureTLSFallback);
      _disableUdp = bind.mainGetOptionSync(key: kOptionDisableUdp) == 'Y';
-@@ -805,6 +807,23 @@
+@@ -805,6 +808,22 @@
                        });
                      },
              ),
 +          if (!disabledSettings && !_hideNetwork && !_hideWebSocket)
 +            SettingsTile(
-+              title: Text(translate('WebSocket Port')),
-+              subtitle: Text(
-+                  _webSocketPort.isEmpty ? '443 (default)' : _webSocketPort),
++              title: Text(
++                  '${translate('WebSocket Port')} (${_webSocketPort.isEmpty ? '443 (default)' : _webSocketPort})'),
 +              leading: Icon(Icons.web_asset_outlined),
 +              onPressed: (context) async {
 +                final port =
@@ -135,7 +141,7 @@ diff --git a/flutter/lib/mobile/pages/settings_page.dart b/flutter/lib/mobile/pa
            if (!_isUsingPublicServer)
              SettingsTile.switchTile(
                title: Text(translate('Allow insecure TLS fallback')),
-@@ -1476,3 +1495,48 @@
+@@ -1476,3 +1496,48 @@
      ),
    );
  }
