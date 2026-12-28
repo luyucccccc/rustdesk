@@ -2078,13 +2078,6 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
         // port over the existing WSS relay, so a local RDP client (e.g. Windows
         // App) can connect to 127.0.0.1:<local_port> without exposing 3389.
         handler.lc.write().unwrap().port_forward_mux = false;
-        // The tunnel is started from the peer's desktop session, which already
-        // authenticated with the remembered password. Carry it over so the
-        // port-forward login does not stall waiting on a password prompt that
-        // the tunnel page has no UI for.
-        if handler.password.is_empty() {
-            handler.password = PeerConfig::load(&handler.get_id()).password;
-        }
         let local_port = LocalConfig::get_option("rdp-tunnel-local-port")
             .parse::<i32>()
             .unwrap_or(33890);
