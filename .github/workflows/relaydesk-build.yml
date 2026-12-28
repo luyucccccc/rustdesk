@@ -504,7 +504,7 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          mv ./rustdesk/rustdesk.exe ./rustdesk/RelayDesk.exe
+          mv ../../rustdesk/rustdesk.exe ../../rustdesk/RelayDesk.exe
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/RelayDesk.exe
           popd
           mkdir -p ./SignOutput
