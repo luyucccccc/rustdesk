@@ -1,6 +1,7 @@
 use std::sync::{Arc, RwLock};
 
 use crate::client::*;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::port_forward_mux::{Claim, Tunnel, CHANNEL_WINDOW};
 use hbb_common::{
     allow_err, bail,
@@ -95,31 +96,35 @@ pub async fn listen(
     let _ = (is_rdp, &lc, &id);
     let mut ui_receiver = ui_receiver;
     // One tunnel per mapping; the listener drops it on its way out, and that
-    // ends the tunnel.
+    // ends the tunnel. Mobile uses the raw pipe below (no mux window).
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let tunnel = Tunnel::new();
     loop {
         tokio::select! {
             Ok((forward, addr)) = listener.accept() => {
                 log::info!("new connection from {:?}", addr);
-                // A multiplexed window takes the connection on the mapping's
-                // tunnel, or probes for one on its first accept. Everything
-                // else, the setting off or a peer without the feature, is the
-                // raw pipe below, as it always was.
-                let claim = if lc.read().unwrap().port_forward_mux { tunnel.claim() } else { Claim::Legacy };
-                match claim {
-                    Claim::Muxed(handle) => {
-                        if let Err(e) = handle.open(&remote_host, remote_port, forward, Vec::new()) {
-                            log::debug!("cannot open channel for {:?}: {}", addr, e);
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                {
+                    // A multiplexed window takes the connection on the mapping's
+                    // tunnel, or probes for one on its first accept. Everything
+                    // else, the setting off or a peer without the feature, is the
+                    // raw pipe below, as it always was.
+                    let claim = if lc.read().unwrap().port_forward_mux { tunnel.claim() } else { Claim::Legacy };
+                    match claim {
+                        Claim::Muxed(handle) => {
+                            if let Err(e) = handle.open(&remote_host, remote_port, forward, Vec::new()) {
+                                log::debug!("cannot open channel for {:?}: {}", addr, e);
+                            }
+                            continue;
                         }
-                        continue;
-                    }
-                    Claim::Claimed => {
-                        if establish_tunnel(&tunnel, &id, &password, &mut ui_receiver, &interface, forward, addr, key, token, is_rdp, &remote_host, remote_port).await {
-                            break;
+                        Claim::Claimed => {
+                            if establish_tunnel(&tunnel, &id, &password, &mut ui_receiver, &interface, forward, addr, key, token, is_rdp, &remote_host, remote_port).await {
+                                break;
+                            }
+                            continue;
                         }
-                        continue;
+                        Claim::Legacy => {}
                     }
-                    Claim::Legacy => {}
                 }
                 let id = id.clone();
                 let password = password.clone();
@@ -363,6 +368,7 @@ async fn login_from_ui(
 /// rest. Re-adding the mapping is how a user picks up an upgraded peer;
 /// nothing switches modes underneath live connections. Returns `true` when
 /// the listener should stop.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 async fn establish_tunnel(
     tunnel: &Tunnel,
     id: &str,
@@ -416,6 +422,7 @@ async fn establish_tunnel(
 /// reports what the peer answered rather than a raw stream, because the
 /// caller's next step depends on it. The login itself is the raw pipe's,
 /// told to ask for the tunnel.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 async fn connect_and_login_mux(
     id: &str,
     password: &str,
