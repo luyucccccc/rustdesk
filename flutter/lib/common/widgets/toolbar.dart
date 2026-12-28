@@ -512,8 +512,16 @@ Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
   await bind.mainSetLocalOption(key: 'rdp-tunnel-remote-host', value: rh);
   await bind.mainSetLocalOption(
       key: 'rdp-tunnel-remote-port', value: rp.toString());
-  if (context.mounted) {
-    connect(context, id, isTcpTunneling: true);
+  // The desktop session and the port-forward session share gFFI's single
+  // sessionId. Rust refuses to reuse a sessionId with a different conn_type,
+  // so close the desktop session first and unwind its route before starting
+  // the tunnel; otherwise the tunnel page is shown while the old desktop
+  // session keeps running and no local port is ever bound.
+  final navigator = Navigator.of(context);
+  await gFFI.close();
+  navigator.popUntil((route) => route.isFirst);
+  if (navigator.context.mounted) {
+    connect(navigator.context, id, isTcpTunneling: true);
   }
 }
 
