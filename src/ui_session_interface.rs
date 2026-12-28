@@ -1972,9 +1972,7 @@ impl<T: InvokeUiSession> Session<T> {
 
 #[tokio::main(flavor = "current_thread")]
 pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
-    #[cfg(any(target_os = "android", target_os = "ios"))]
-    let (sender, receiver) = mpsc::unbounded_channel::<Data>();
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[allow(unused_mut)]
     let (sender, mut receiver) = mpsc::unbounded_channel::<Data>();
     *handler.sender.write().unwrap() = Some(sender.clone());
     let token = LocalConfig::get_option("access_token");
@@ -2074,12 +2072,43 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
         crate::port_forward::wait_for_tunnel_close_reasons().await;
         return;
     }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    if handler.is_port_forward() {
+        // Mobile RDP tunnel: forward one local loopback port to the peer's RDP
+        // port over the existing WSS relay, so a local RDP client (e.g. Windows
+        // App) can connect to 127.0.0.1:<local_port> without exposing 3389.
+        handler.lc.write().unwrap().port_forward_mux = false;
+        let local_port = LocalConfig::get_option("rdp-tunnel-local-port")
+            .parse::<i32>()
+            .unwrap_or(33890);
+        let remote_host = {
+            let h = LocalConfig::get_option("rdp-tunnel-remote-host");
+            if h.is_empty() {
+                "127.0.0.1".to_owned()
+            } else {
+                h
+            }
+        };
+        let remote_port = LocalConfig::get_option("rdp-tunnel-remote-port")
+            .parse::<i32>()
+            .unwrap_or(3389);
+        start_one_port_forward(
+            handler,
+            local_port,
+            remote_host,
+            remote_port,
+            receiver,
+            &key,
+            &token,
+        )
+        .await;
+        return;
+    }
     let mut remote = Remote::new(handler, receiver, sender);
     remote.io_loop(&key, &token, round).await;
     let _ = remote.sync_jobs_status_to_local().await;
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
 async fn start_one_port_forward<T: InvokeUiSession>(
     handler: Session<T>,
     port: i32,

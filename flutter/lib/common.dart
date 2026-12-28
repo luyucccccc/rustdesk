@@ -2728,6 +2728,19 @@ connect(BuildContext context, String id,
           ),
         ),
       );
+    } else if (isTcpTunneling) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (BuildContext context) => RdpTunnelPage(
+            id: id,
+            loginMethod: loginMethod,
+            password: password,
+            isSharedPassword: isSharedPassword,
+            forceRelay: forceRelay,
+          ),
+        ),
+      );
     } else {
       if (isWeb) {
         Navigator.push(

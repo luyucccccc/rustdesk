@@ -16,6 +16,7 @@ use hbb_common::{
 };
 use base::message_proto::*;
 
+#[cfg(windows)]
 fn run_rdp(port: u16, name: &str) {
     std::process::Command::new("cmdkey")
         .arg("/delete:localhost")
@@ -53,6 +54,7 @@ fn run_rdp(port: u16, name: &str) {
 }
 
 // Show the peer identity with its hostname, using the ID when no alias exists.
+#[cfg(windows)]
 fn rdp_display_name(lc: &Arc<RwLock<LoginConfigHandler>>, id: &str) -> String {
     let lc = lc.read().unwrap();
     let alias = lc
@@ -85,9 +87,12 @@ pub async fn listen(
     let addr = listener.local_addr()?;
     log::info!("listening on port {:?}", addr);
     let is_rdp = port == 0;
+    #[cfg(windows)]
     if is_rdp {
         run_rdp(addr.port(), &rdp_display_name(&lc, &id));
     }
+    #[cfg(not(windows))]
+    let _ = (is_rdp, &lc, &id);
     let mut ui_receiver = ui_receiver;
     // One tunnel per mapping; the listener drops it on its way out, and that
     // ends the tunnel.
@@ -145,6 +150,7 @@ pub async fn listen(
                     Some(Data::Close) => {
                         break;
                     }
+                    #[cfg(windows)]
                     Some(Data::NewRDP) => {
                         println!("receive run_rdp from ui_receiver");
                         run_rdp(addr.port(), &rdp_display_name(&lc, &id));

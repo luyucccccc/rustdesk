@@ -444,6 +444,79 @@ void showWaylandKeyboardInputWarningDialog(
   unawaited(dialogFuture.whenComplete(() => dialogClosed = true));
 }
 
+/// Configure a single TCP tunnel from a mobile controller to the peer's RDP
+/// port, then start a PORT_FORWARD session. The local RDP client (e.g. Microsoft
+/// Windows App) connects to 127.0.0.1:<local port>; all traffic stays inside the
+/// existing RelayDesk WSS relay, with no extra public port opened.
+Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
+  final localPortCtrl = TextEditingController(
+      text: bind.mainGetLocalOption(key: 'rdp-tunnel-local-port').isEmpty
+          ? '33890'
+          : bind.mainGetLocalOption(key: 'rdp-tunnel-local-port'));
+  final remoteHostCtrl = TextEditingController(
+      text: bind.mainGetLocalOption(key: 'rdp-tunnel-remote-host').isEmpty
+          ? '127.0.0.1'
+          : bind.mainGetLocalOption(key: 'rdp-tunnel-remote-host'));
+  final remotePortCtrl = TextEditingController(
+      text: bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port').isEmpty
+          ? '3389'
+          : bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port'));
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('RDP Tunnel'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: localPortCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: 'Local port (Android)'),
+          ),
+          TextField(
+            controller: remoteHostCtrl,
+            decoration: InputDecoration(labelText: 'Remote host (Windows)'),
+          ),
+          TextField(
+            controller: remotePortCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: 'Remote port (RDP)'),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Then connect Windows App to 127.0.0.1:<local port>',
+            style: TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
+        ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true), child: Text('OK')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final lp = int.tryParse(localPortCtrl.text.trim()) ?? 0;
+  final rp = int.tryParse(remotePortCtrl.text.trim()) ?? 0;
+  if (lp <= 0 || lp > 65535 || rp <= 0 || rp > 65535) {
+    showToast('Invalid port');
+    return;
+  }
+  final rh = remoteHostCtrl.text.trim().isEmpty
+      ? '127.0.0.1'
+      : remoteHostCtrl.text.trim();
+  await bind.mainSetLocalOption(
+      key: 'rdp-tunnel-local-port', value: lp.toString());
+  await bind.mainSetLocalOption(key: 'rdp-tunnel-remote-host', value: rh);
+  await bind.mainSetLocalOption(
+      key: 'rdp-tunnel-remote-port', value: rp.toString());
+  if (context.mounted) {
+    connect(context, id, isTcpTunneling: true);
+  }
+}
+
 List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   final ffiModel = ffi.ffiModel;
   final pi = ffiModel.pi;
@@ -623,6 +696,13 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
             onPressed: () => connectWithToken(isTcpTunneling: true)),
       );
     }
+  }
+  if (isDefaultConn && isMobile && !isWeb) {
+    v.add(
+      TTextMenu(
+          child: Text('RDP Tunnel'),
+          onPressed: () => showRdpTunnelDialog(context, id)),
+    );
   }
   // note
   if (isDefaultConn && !bind.isDisableAccount()) {

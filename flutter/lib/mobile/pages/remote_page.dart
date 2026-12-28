@@ -1616,3 +1616,107 @@ class FABLocation extends FloatingActionButtonLocation {
     return Offset(offset.dx + offsetX, offset.dy + offsetY);
   }
 }
+
+/// Minimal mobile UI for a single TCP tunnel (typically RDP 3389) to a peer.
+/// The Rust PORT_FORWARD session listens on 127.0.0.1:<local port> and forwards
+/// over the existing WSS relay, so a local RDP client such as Microsoft Windows
+/// App can connect to 127.0.0.1:<local port> without exposing any public port.
+class RdpTunnelPage extends StatefulWidget {
+  final String id;
+  final String? password;
+  final bool? isSharedPassword;
+  final bool forceRelay;
+  final String loginMethod;
+
+  const RdpTunnelPage({
+    Key? key,
+    required this.id,
+    this.password,
+    this.isSharedPassword,
+    this.forceRelay = false,
+    this.loginMethod = '',
+  }) : super(key: key);
+
+  @override
+  State<RdpTunnelPage> createState() => _RdpTunnelPageState();
+}
+
+class _RdpTunnelPageState extends State<RdpTunnelPage> {
+  late final String _localPort;
+  late final String _remoteHost;
+  late final String _remotePort;
+
+  @override
+  void initState() {
+    super.initState();
+    _localPort = bind.mainGetLocalOption(key: 'rdp-tunnel-local-port').isEmpty
+        ? '33890'
+        : bind.mainGetLocalOption(key: 'rdp-tunnel-local-port');
+    _remoteHost = bind.mainGetLocalOption(key: 'rdp-tunnel-remote-host').isEmpty
+        ? '127.0.0.1'
+        : bind.mainGetLocalOption(key: 'rdp-tunnel-remote-host');
+    _remotePort = bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port').isEmpty
+        ? '3389'
+        : bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port');
+    gFFI.start(
+      widget.id,
+      isPortForward: true,
+      password: widget.password,
+      isSharedPassword: widget.isSharedPassword,
+      forceRelay: widget.forceRelay,
+      loginMethod: widget.loginMethod,
+    );
+  }
+
+  Future<void> _closeTunnel() async {
+    await gFFI.close();
+    if (mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WillPopScope(
+      onWillPop: () async {
+        await _closeTunnel();
+        return false;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('RDP Tunnel - ${widget.id}'),
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back),
+            onPressed: _closeTunnel,
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Listening on 127.0.0.1:$_localPort',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 8),
+                Text('Forwarding to $_remoteHost:$_remotePort via WSS relay'),
+                SizedBox(height: 16),
+                Text(
+                    'Open Microsoft Windows App and connect to 127.0.0.1:$_localPort'),
+                SizedBox(height: 24),
+                ElevatedButton.icon(
+                  icon: Icon(Icons.stop),
+                  label: Text('Close Tunnel'),
+                  onPressed: _closeTunnel,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
