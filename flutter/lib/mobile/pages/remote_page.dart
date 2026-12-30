@@ -1645,7 +1645,7 @@ class RdpTunnelPage extends StatefulWidget {
 }
 
 class _RdpTunnelPageState extends State<RdpTunnelPage> {
-  static const _diagKeywords = RegExp(
+  static final _diagKeywords = RegExp(
       r'port_forward|listening on port|new connection from|new port forwarding|'
       r'Exit io_loop|port forward \(|relay requested|handshake done|rendezvous|'
       r'ERROR|WARN|TCP punch|WebSocket connection|peer info|disconnect|closed|'
