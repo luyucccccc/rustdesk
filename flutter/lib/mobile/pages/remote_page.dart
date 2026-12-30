@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/toolbar.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -1642,9 +1645,24 @@ class RdpTunnelPage extends StatefulWidget {
 }
 
 class _RdpTunnelPageState extends State<RdpTunnelPage> {
+  static const _diagKeywords = RegExp(
+      r'port_forward|listening on port|new connection from|new port forwarding|'
+      r'Exit io_loop|port forward \(|relay requested|handshake done|rendezvous|'
+      r'ERROR|WARN|TCP punch|WebSocket connection|peer info|disconnect|closed|'
+      r'failed|timeout|deadline',
+      caseSensitive: false);
+
   late final String _localPort;
   late final String _remoteHost;
   late final String _remotePort;
+
+  Timer? _diagTimer;
+  String _stage = '正在启动隧道会话…';
+  Color _stageColor = Colors.grey;
+  bool? _listening;
+  List<String> _diagLines = [];
+  String _logPath = '';
+  final ScrollController _logScroll = ScrollController();
 
   @override
   void initState() {
@@ -1658,6 +1676,20 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
     _remotePort = bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port').isEmpty
         ? '3389'
         : bind.mainGetLocalOption(key: 'rdp-tunnel-remote-port');
+    _startTunnel();
+    _refreshDiagnostics();
+    _diagTimer = Timer.periodic(
+        const Duration(seconds: 2), (_) => _refreshDiagnostics());
+  }
+
+  Future<void> _startTunnel() async {
+    // The desktop session and the port-forward session share gFFI's single
+    // sessionId, so make sure any previous session has finished closing.
+    for (var i = 0; i < 40 && !gFFI.closed; i++) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+    await gFFI.close();
+    if (!mounted) return;
     gFFI.start(
       widget.id,
       isPortForward: true,
@@ -1669,6 +1701,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
   }
 
   Future<void> _closeTunnel() async {
+    _diagTimer?.cancel();
     await gFFI.close();
     if (mounted) {
       Navigator.pop(context);
@@ -1676,7 +1709,159 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
   }
 
   @override
+  void dispose() {
+    _diagTimer?.cancel();
+    _logScroll.dispose();
+    super.dispose();
+  }
+
+  Future<String> _resolveLogPath() async {
+    try {
+      final ext = await getExternalStorageDirectory();
+      if (ext != null) {
+        final candidates = <String>[
+          '${ext.path}/RelayDesk/Logs/rs_rCURRENT.log',
+          '${ext.path}/Logs/rs_rCURRENT.log',
+          '${ext.path}/rs_rCURRENT.log',
+        ];
+        for (final p in candidates) {
+          if (File(p).existsSync()) return p;
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  Future<bool> _checkListening() async {
+    try {
+      final f = File('/proc/net/tcp');
+      if (!f.existsSync()) return false;
+      final port = int.tryParse(_localPort);
+      if (port == null) return false;
+      final hex = port.toRadixString(16).toUpperCase().padLeft(4, '0');
+      for (final line in (await f.readAsString()).split('\n')) {
+        final cols = line.trim().split(RegExp(r'\s+'));
+        if (cols.length > 3 && cols[1].endsWith(':$hex') && cols[3] == '0A') {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<void> _refreshDiagnostics() async {
+    if (_logPath.isEmpty) {
+      _logPath = await _resolveLogPath();
+    }
+    List<String> recent = [];
+    if (_logPath.isNotEmpty) {
+      try {
+        final f = File(_logPath);
+        final raf = await f.open();
+        final len = await raf.length();
+        final start = len > 65536 ? len - 65536 : 0;
+        await raf.setPosition(start);
+        final bytes = await raf.read(len - start);
+        await raf.close();
+        final text = utf8.decode(bytes, allowMalformed: true);
+        recent = text.split('\n');
+      } catch (_) {}
+    }
+    final interesting = recent
+        .where((l) => _diagKeywords.hasMatch(l))
+        .map((l) => l.length > 220 ? l.substring(0, 220) : l)
+        .toList();
+    if (interesting.length > 40) {
+      interesting.removeRange(0, interesting.length - 40);
+    }
+
+    // Determine the current stage from the most recent significant event.
+    String stage = '正在初始化远端会话…';
+    Color color = Colors.grey;
+    for (var i = interesting.length - 1; i >= 0; i--) {
+      final l = interesting[i];
+      if (l.contains('new port forwarding connection started')) {
+        stage = '隧道已打通：Windows App 已接入远端 3389';
+        color = Colors.green;
+        break;
+      }
+      if (l.contains('new connection from')) {
+        stage = 'Windows App 已连入本地端口，正在经 WSS 连接远端…';
+        color = Colors.blue;
+        break;
+      }
+      if (l.contains('listening on port')) {
+        stage = '本地端口已监听，等待 Windows App 连接 127.0.0.1:$_localPort';
+        color = Colors.teal;
+        break;
+      }
+      if (l.contains('Exit io_loop') || l.contains('port forward (:') && l.contains('exit')) {
+        stage = '隧道会话已退出，请点下方 Restart 重建';
+        color = Colors.red;
+        break;
+      }
+      if (l.contains('ERROR') || l.contains('failed') || l.contains('deadline')) {
+        stage = '连接出错，请查看下方诊断日志';
+        color = Colors.orange;
+        break;
+      }
+      if (l.contains('relay requested') || l.contains('Client handshake done')) {
+        stage = '正在通过 WSS 中继连接远端…';
+        color = Colors.amber;
+        break;
+      }
+    }
+
+    final listening = await _checkListening();
+    if (!mounted) return;
+    setState(() {
+      _listening = listening;
+      _stage = stage;
+      _stageColor = color;
+      _diagLines = interesting;
+    });
+    if (_logScroll.hasClients) {
+      _logScroll.jumpTo(_logScroll.position.maxScrollExtent);
+    }
+  }
+
+  Future<void> _copyDiagnostics() async {
+    final header = [
+      'RDP Tunnel diagnostics',
+      'ID: ${widget.id}',
+      'Local: 127.0.0.1:$_localPort',
+      'Listening: $_listening',
+      'Forward: $_remoteHost:$_remotePort',
+      'Stage: $_stage',
+      'Log: $_logPath',
+      '--- recent log ---',
+    ].join('\n');
+    await Clipboard.setData(
+        ClipboardData(text: '$header\n${_diagLines.join('\n')}'));
+    if (mounted) showToast('Diagnostics copied');
+  }
+
+  Widget _infoRow(String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 13))),
+          Expanded(
+            child: Text(value,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
+                    color: valueColor)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final listenText = _listening == null
+        ? '检测中…'
+        : (_listening! ? 'YES (127.0.0.1:$_localPort)' : 'NO — 隧道未就绪');
     return WillPopScope(
       onWillPop: () async {
         await _closeTunnel();
@@ -1689,24 +1874,111 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
             icon: Icon(Icons.arrow_back),
             onPressed: _closeTunnel,
           ),
+          actions: [
+            IconButton(
+              icon: Icon(Icons.refresh),
+              tooltip: 'Refresh diagnostics',
+              onPressed: _refreshDiagnostics,
+            ),
+            IconButton(
+              icon: Icon(Icons.copy),
+              tooltip: 'Copy diagnostics',
+              onPressed: _copyDiagnostics,
+            ),
+          ],
         ),
-        body: Center(
+        body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(16),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Listening on 127.0.0.1:$_localPort',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                  color: _stageColor, shape: BoxShape.circle),
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(_stage,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: _stageColor)),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        _infoRow('Local', '127.0.0.1:$_localPort'),
+                        _infoRow('Listening', listenText,
+                            valueColor: _listening == true
+                                ? Colors.green
+                                : Colors.red),
+                        _infoRow('Forward to', '$_remoteHost:$_remotePort'),
+                        _infoRow('Windows App', 'Connect to 127.0.0.1:$_localPort'),
+                      ],
+                    ),
+                  ),
                 ),
-                SizedBox(height: 8),
-                Text('Forwarding to $_remoteHost:$_remotePort via WSS relay'),
-                SizedBox(height: 16),
-                Text(
-                    'Open Microsoft Windows App and connect to 127.0.0.1:$_localPort'),
-                SizedBox(height: 24),
+                SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text('Diagnostics (auto refresh 2s)',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    Spacer(),
+                    TextButton.icon(
+                      icon: Icon(Icons.restart_alt, size: 18),
+                      label: Text('Restart'),
+                      onPressed: () {
+                        _diagTimer?.cancel();
+                        _startTunnel().then((_) {
+                          _diagTimer = Timer.periodic(
+                              const Duration(seconds: 2),
+                              (_) => _refreshDiagnostics());
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: Container(
+                    padding: EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black12,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: _diagLines.isEmpty
+                        ? Center(
+                            child: Text(
+                                _logPath.isEmpty
+                                    ? 'Waiting for Rust log file…'
+                                    : 'Waiting for tunnel events…',
+                                style: TextStyle(fontSize: 12)),
+                          )
+                        : ListView.builder(
+                            controller: _logScroll,
+                            itemCount: _diagLines.length,
+                            itemBuilder: (ctx, i) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 1),
+                              child: Text(
+                                _diagLines[i],
+                                style: TextStyle(
+                                    fontFamily: 'monospace', fontSize: 10.5),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+                SizedBox(height: 12),
                 ElevatedButton.icon(
                   icon: Icon(Icons.stop),
                   label: Text('Close Tunnel'),

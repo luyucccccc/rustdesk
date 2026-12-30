@@ -596,6 +596,19 @@ abstract class BasePeerCard extends StatelessWidget {
         !isTcpTunnelingMenuHidden()) {
       menuItems.add(_rdpAction(context, peer.id));
     }
+    if (isMobile &&
+        peer.platform == kPeerPlatformWindows &&
+        !isTcpTunnelingMenuHidden()) {
+      menuItems.add(MenuEntryButton<String>(
+        childBuilder: (TextStyle? style) => Text('RDP Tunnel', style: style),
+        proc: () {
+          final navigator = Navigator.of(context);
+          connect(navigator.context, peer.id, isTcpTunneling: true);
+        },
+        padding: menuPadding,
+        dismissOnClicked: true,
+      ));
+    }
     menuItems.add(MenuEntryDivider<String>());
     menuItems.add(_requestApprovalAction(context));
     // menuItems.add(await _openNewConnInOptAction(peer.id));
