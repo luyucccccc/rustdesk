@@ -2074,7 +2074,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('RDP Tunnel'),
@@ -2087,7 +2087,8 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                 style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.normal,
-                    color: Theme.of(context).textTheme.bodySmall?.color),
+                    height: 1.3,
+                    color: Colors.white.withOpacity(0.85)),
               ),
             ],
           ),
