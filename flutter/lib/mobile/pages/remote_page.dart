@@ -1824,12 +1824,12 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         continue;
       }
       if (l.contains('new port forwarding connection started')) {
-        stage = '隧道已打通：Windows App 已接入远端 3389';
+        stage = '隧道已打通：远程桌面已接入远端 3389';
         color = Colors.green;
         break;
       }
       if (l.contains('new connection from')) {
-        stage = 'Windows App 已连入本地端口，正在经 WSS 连接远端…';
+        stage = '远程桌面已连入本地端口，正在经 WSS 连接远端…';
         color = Colors.blue;
         break;
       }
@@ -1850,7 +1850,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         break;
       }
       if (l.contains(listenMarker)) {
-        stage = '本地端口已监听，等待 Windows App 连接 127.0.0.1:$_localPort';
+        stage = '本地端口已监听，等待远程桌面连接 127.0.0.1:$_localPort';
         color = Colors.teal;
         break;
       }
@@ -2045,12 +2045,6 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                         _copyRow('目标计算机名',
                             hostname.isEmpty ? '等待远端主机名' : hostname,
                             enabled: hostname.isNotEmpty),
-                        if (hostname.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text('Windows App 用户名填 $hostname\\cyx',
-                                style: TextStyle(fontSize: 11)),
-                          ),
                       ],
                     ),
                   ),

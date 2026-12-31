@@ -464,36 +464,36 @@ Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('RDP Tunnel'),
+      title: Text('RDP 隧道'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: localPortCtrl,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Local port (Android)'),
+            decoration: InputDecoration(labelText: '本地端口（安卓）'),
           ),
           TextField(
             controller: remoteHostCtrl,
-            decoration: InputDecoration(labelText: 'Remote host (Windows)'),
+            decoration: InputDecoration(labelText: '远端主机'),
           ),
           TextField(
             controller: remotePortCtrl,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Remote port (RDP)'),
+            decoration: InputDecoration(labelText: '远端端口（RDP）'),
           ),
           SizedBox(height: 8),
           Text(
-            'Then connect Windows App to 127.0.0.1:<local port>',
+            '然后用远程桌面连接 127.0.0.1:<本地端口>',
             style: TextStyle(fontSize: 12),
           ),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false), child: Text('取消')),
         ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true), child: Text('OK')),
+            onPressed: () => Navigator.pop(ctx, true), child: Text('确定')),
       ],
     ),
   );
@@ -501,7 +501,7 @@ Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
   final lp = int.tryParse(localPortCtrl.text.trim()) ?? 0;
   final rp = int.tryParse(remotePortCtrl.text.trim()) ?? 0;
   if (lp <= 0 || lp > 65535 || rp <= 0 || rp > 65535) {
-    showToast('Invalid port');
+    showToast('端口无效');
     return;
   }
   final rh = remoteHostCtrl.text.trim().isEmpty
@@ -712,7 +712,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (isDefaultConn && isMobile && !isWeb) {
     v.add(
       TTextMenu(
-          child: Text('RDP Tunnel'),
+          child: Text('RDP 隧道'),
           onPressed: () => showRdpTunnelDialog(context, id)),
     );
   }
