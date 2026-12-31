@@ -2610,7 +2610,8 @@ connect(BuildContext context, String id,
     String? connToken,
     bool? isSharedPassword,
     String loginMethod = '',
-    String? hostname}) async {
+    String? hostname,
+    String? alias}) async {
   if (id == '') return;
   if (!isDesktop || desktopType == DesktopType.main) {
     try {
@@ -2740,6 +2741,7 @@ connect(BuildContext context, String id,
             isSharedPassword: isSharedPassword,
             forceRelay: forceRelay,
             hostname: hostname,
+            alias: alias ?? '',
           ),
         ),
       );

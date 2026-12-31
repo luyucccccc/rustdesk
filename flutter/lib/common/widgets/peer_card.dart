@@ -604,7 +604,9 @@ abstract class BasePeerCard extends StatelessWidget {
         proc: () {
           final navigator = Navigator.of(context);
           connect(navigator.context, peer.id,
-              isTcpTunneling: true, hostname: peer.hostname);
+              isTcpTunneling: true,
+              hostname: peer.hostname,
+              alias: peer.alias);
         },
         padding: menuPadding,
         dismissOnClicked: true,

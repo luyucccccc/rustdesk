@@ -1631,6 +1631,7 @@ class RdpTunnelPage extends StatefulWidget {
   final bool forceRelay;
   final String loginMethod;
   final String? hostname;
+  final String alias;
 
   const RdpTunnelPage({
     Key? key,
@@ -1640,6 +1641,7 @@ class RdpTunnelPage extends StatefulWidget {
     this.forceRelay = false,
     this.loginMethod = '',
     this.hostname,
+    this.alias = '',
   }) : super(key: key);
 
   @override
@@ -1700,6 +1702,14 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       forceRelay: widget.forceRelay,
       loginMethod: widget.loginMethod,
     );
+  }
+
+  Future<void> _restartTunnel() async {
+    _diagTimer?.cancel();
+    await _startTunnel();
+    if (!mounted) return;
+    _diagTimer = Timer.periodic(
+        const Duration(seconds: 2), (_) => _refreshDiagnostics());
   }
 
   Future<void> _closeTunnel() async {
@@ -1925,18 +1935,125 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              icon: Icon(Icons.copy, size: 16),
-              label: Text('复制'),
+            OutlinedButton(
               style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                minimumSize: const Size(0, 28),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
+                textStyle: const TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w500),
               ),
               onPressed: enabled ? () => _copyText(value) : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.copy, size: 12),
+                  SizedBox(width: 3),
+                  Text('复制'),
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static final _logTimeRe = RegExp(r'(\d{2}:\d{2}:\d{2})');
+  static final _logListenRe = RegExp(r'listening on port (127\.0\.0\.1:\d+)');
+  static final _logConnRe = RegExp(r'new connection from (127\.0\.0\.1:\d+)');
+
+  String? _translateLog(String line) {
+    final listen = _logListenRe.firstMatch(line);
+    if (listen != null) return '本地端口已开始监听 ${listen.group(1)}';
+    final conn = _logConnRe.firstMatch(line);
+    if (conn != null) return 'Windows App 已连入本地端口（${conn.group(1)}）';
+    if (line.contains('new port forwarding connection started')) {
+      return '隧道已打通：已建立端口转发连接';
+    }
+    if (line.contains('relay requested')) return '正在请求 WSS 中继';
+    if (line.contains('Client handshake done')) return 'WSS 握手完成（心跳）';
+    if (line.contains('Exit io_loop') ||
+        (line.contains('port forward (:') && line.contains('exit'))) {
+      return '隧道会话已退出';
+    }
+    if (line.contains('deadline')) return '连接超时（deadline）';
+    if (line.contains('ERROR') ||
+        line.contains('failed') ||
+        line.contains('timeout')) {
+      return '连接出错，详见下方原文';
+    }
+    if (line.contains('rendezvous')) return '正在通过注册服务器建立连接';
+    if (line.contains('TCP punch')) return 'TCP 打洞';
+    if (line.contains('WebSocket')) return 'WebSocket 连接状态变化';
+    if (line.contains('peer info')) return '已收到对端信息';
+    if (line.contains('disconnect')) return '连接已断开';
+    if (line.contains('closed')) return '连接已关闭';
+    if (line.contains('port_forward') || line.contains('port forward')) {
+      return '端口转发模块日志';
+    }
+    return null;
+  }
+
+  Color? _logColor(String line) {
+    if (line.contains('new port forwarding connection started')) {
+      return Colors.green;
+    }
+    if (line.contains('Exit io_loop') ||
+        line.contains('ERROR') ||
+        line.contains('failed') ||
+        line.contains('deadline')) {
+      return Colors.red;
+    }
+    return null;
+  }
+
+  Widget _buildLogItem(String line) {
+    final time = _logTimeRe.firstMatch(line)?.group(1) ?? '';
+    final translated = _translateLog(line);
+    if (translated == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text(line,
+            style: TextStyle(fontFamily: 'monospace', fontSize: 11)),
+      );
+    }
+    final color = _logColor(line);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (time.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(time,
+                      style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: Colors.grey)),
+                ),
+              Expanded(
+                child: Text(translated,
+                    style: TextStyle(fontSize: 12, color: color)),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 1, left: 2),
+            child: Text(line,
+                style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    color: Colors.grey)),
+          ),
+        ],
       ),
     );
   }
@@ -1956,7 +2073,24 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('RDP Tunnel - ${widget.id}'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('RDP Tunnel'),
+              Text(
+                widget.alias.isEmpty
+                    ? widget.id
+                    : '${widget.id} (${widget.alias})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.normal,
+                    color: Theme.of(context).textTheme.bodySmall?.color),
+              ),
+            ],
+          ),
           leading: IconButton(
             icon: Icon(Icons.arrow_back),
             onPressed: _closeTunnel,
@@ -2050,25 +2184,8 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                   ),
                 ),
                 SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text('诊断信息（每 2 秒自动刷新）',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    Spacer(),
-                    TextButton.icon(
-                      icon: Icon(Icons.restart_alt, size: 18),
-                      label: Text('重启'),
-                      onPressed: () {
-                        _diagTimer?.cancel();
-                        _startTunnel().then((_) {
-                          _diagTimer = Timer.periodic(
-                              const Duration(seconds: 2),
-                              (_) => _refreshDiagnostics());
-                        });
-                      },
-                    ),
-                  ],
-                ),
+                Text('诊断信息（每 2 秒自动刷新）',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
                 Expanded(
                   child: Container(
                     padding: EdgeInsets.all(8),
@@ -2087,22 +2204,29 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                         : ListView.builder(
                             controller: _logScroll,
                             itemCount: _diagLines.length,
-                            itemBuilder: (ctx, i) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 1),
-                              child: Text(
-                                _diagLines[i],
-                                style: TextStyle(
-                                    fontFamily: 'monospace', fontSize: 10.5),
-                              ),
-                            ),
+                            itemBuilder: (ctx, i) => _buildLogItem(_diagLines[i]),
                           ),
                   ),
                 ),
                 SizedBox(height: 12),
-                ElevatedButton.icon(
-                  icon: Icon(Icons.stop),
-                  label: Text('关闭隧道'),
-                  onPressed: _closeTunnel,
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: Icon(Icons.restart_alt, size: 18),
+                        label: Text('重启'),
+                        onPressed: _restartTunnel,
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        icon: Icon(Icons.stop),
+                        label: Text('关闭隧道'),
+                        onPressed: _closeTunnel,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
