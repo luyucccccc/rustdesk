@@ -1802,11 +1802,25 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       interesting.removeRange(0, interesting.length - 40);
     }
 
-    // Determine the current stage from the most recent significant event.
+    // Determine the current stage from events after the latest listener start,
+    // ignoring periodic WSS heartbeats and stale errors from previous sessions.
+    final listenMarker = 'listening on port 127.0.0.1:$_localPort';
+    var stageStart = 0;
+    for (var i = interesting.length - 1; i >= 0; i--) {
+      if (interesting[i].contains(listenMarker)) {
+        stageStart = i;
+        break;
+      }
+    }
     String stage = '正在初始化远端会话…';
     Color color = Colors.grey;
-    for (var i = interesting.length - 1; i >= 0; i--) {
+    var sawHeartbeat = false;
+    for (var i = interesting.length - 1; i >= stageStart; i--) {
       final l = interesting[i];
+      if (l.contains('Client handshake done')) {
+        sawHeartbeat = true;
+        continue;
+      }
       if (l.contains('new port forwarding connection started')) {
         stage = '隧道已打通：Windows App 已接入远端 3389';
         color = Colors.green;
@@ -1817,12 +1831,8 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         color = Colors.blue;
         break;
       }
-      if (l.contains('listening on port')) {
-        stage = '本地端口已监听，等待 Windows App 连接 127.0.0.1:$_localPort';
-        color = Colors.teal;
-        break;
-      }
-      if (l.contains('Exit io_loop') || l.contains('port forward (:') && l.contains('exit')) {
+      if (l.contains('Exit io_loop') ||
+          (l.contains('port forward (:') && l.contains('exit'))) {
         stage = '隧道会话已退出，请点下方 Restart 重建';
         color = Colors.red;
         break;
@@ -1832,11 +1842,15 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         color = Colors.orange;
         break;
       }
-      if (l.contains('relay requested') || l.contains('Client handshake done')) {
+      if (l.contains('relay requested')) {
         stage = '正在通过 WSS 中继连接远端…';
         color = Colors.amber;
         break;
       }
+    }
+    if (stage == '正在初始化远端会话…' && sawHeartbeat) {
+      stage = '正在通过 WSS 中继连接远端…';
+      color = Colors.amber;
     }
 
     final procListening = await _checkListening();
