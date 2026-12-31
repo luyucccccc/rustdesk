@@ -1732,10 +1732,12 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
     return '';
   }
 
-  Future<bool> _checkListening() async {
+  /// Returns null when /proc/net/tcp is not readable by the app UID
+  /// (common on Android SELinux), so callers can fall back to log parsing.
+  Future<bool?> _checkListening() async {
     try {
       final f = File('/proc/net/tcp');
-      if (!f.existsSync()) return false;
+      if (!f.existsSync()) return null;
       final port = int.tryParse(_localPort);
       if (port == null) return false;
       final hex = port.toRadixString(16).toUpperCase().padLeft(4, '0');
@@ -1745,8 +1747,23 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
           return true;
         }
       }
-    } catch (_) {}
-    return false;
+      return false;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _listeningFromLog(List<String> lines) {
+    var listening = false;
+    final marker = 'listening on port 127.0.0.1:$_localPort';
+    for (final l in lines) {
+      if (l.contains(marker)) listening = true;
+      if (l.contains('Exit io_loop') ||
+          (l.contains('port forward (:') && l.contains('exit'))) {
+        listening = false;
+      }
+    }
+    return listening;
   }
 
   Future<void> _refreshDiagnostics() async {
@@ -1759,7 +1776,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         final f = File(_logPath);
         final raf = await f.open();
         final len = await raf.length();
-        final start = len > 65536 ? len - 65536 : 0;
+        final start = len > 131072 ? len - 131072 : 0;
         await raf.setPosition(start);
         final bytes = await raf.read(len - start);
         await raf.close();
@@ -1767,10 +1784,20 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         recent = text.split('\n');
       } catch (_) {}
     }
-    final interesting = recent
+    final matched = recent
         .where((l) => _diagKeywords.hasMatch(l))
         .map((l) => l.length > 220 ? l.substring(0, 220) : l)
         .toList();
+    // Keep only the newest WSS heartbeat so real tunnel events are visible.
+    final lastHeartbeat = matched.lastIndexWhere(
+        (l) => l.contains('Client handshake done'));
+    final interesting = <String>[];
+    for (var i = 0; i < matched.length; i++) {
+      if (matched[i].contains('Client handshake done') && i != lastHeartbeat) {
+        continue;
+      }
+      interesting.add(matched[i]);
+    }
     if (interesting.length > 40) {
       interesting.removeRange(0, interesting.length - 40);
     }
@@ -1812,7 +1839,8 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       }
     }
 
-    final listening = await _checkListening();
+    final procListening = await _checkListening();
+    final listening = procListening ?? _listeningFromLog(recent);
     if (!mounted) return;
     setState(() {
       _listening = listening;
