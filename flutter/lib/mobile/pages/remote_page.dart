@@ -2085,10 +2085,10 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     height: 1.3,
-                    color: Colors.white.withOpacity(0.85)),
+                    color: Colors.white.withOpacity(0.95)),
               ),
             ],
           ),
