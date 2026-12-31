@@ -1824,12 +1824,12 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         continue;
       }
       if (l.contains('new port forwarding connection started')) {
-        stage = '隧道已打通：远程桌面已接入远端 3389';
+        stage = '隧道已打通：Windows App 已接入远端 3389';
         color = Colors.green;
         break;
       }
       if (l.contains('new connection from')) {
-        stage = '远程桌面已连入本地端口，正在经 WSS 连接远端…';
+        stage = 'Windows App 已连入本地端口，正在经 WSS 连接远端…';
         color = Colors.blue;
         break;
       }
@@ -1850,7 +1850,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         break;
       }
       if (l.contains(listenMarker)) {
-        stage = '本地端口已监听，等待远程桌面连接 127.0.0.1:$_localPort';
+        stage = '本地端口已监听，等待 Windows App 连接 127.0.0.1:$_localPort';
         color = Colors.teal;
         break;
       }
@@ -1883,7 +1883,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
 
   Future<void> _copyDiagnostics() async {
     final header = [
-      'RDP 隧道诊断',
+      'RDP Tunnel 诊断',
       '设备 ID: ${widget.id}',
       '本地端口: 127.0.0.1:$_localPort',
       '监听状态: $_listening',
@@ -1956,7 +1956,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('RDP 隧道 - ${widget.id}'),
+          title: Text('RDP Tunnel - ${widget.id}'),
           leading: IconButton(
             icon: Icon(Icons.arrow_back),
             onPressed: _closeTunnel,

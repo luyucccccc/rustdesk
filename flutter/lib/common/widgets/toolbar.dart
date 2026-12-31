@@ -464,7 +464,7 @@ Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('RDP 隧道'),
+      title: Text('RDP Tunnel'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -484,7 +484,7 @@ Future<void> showRdpTunnelDialog(BuildContext context, String id) async {
           ),
           SizedBox(height: 8),
           Text(
-            '然后用远程桌面连接 127.0.0.1:<本地端口>',
+            '然后用 Windows App 连接 127.0.0.1:<本地端口>',
             style: TextStyle(fontSize: 12),
           ),
         ],
@@ -712,7 +712,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (isDefaultConn && isMobile && !isWeb) {
     v.add(
       TTextMenu(
-          child: Text('RDP 隧道'),
+          child: Text('RDP Tunnel'),
           onPressed: () => showRdpTunnelDialog(context, id)),
     );
   }
