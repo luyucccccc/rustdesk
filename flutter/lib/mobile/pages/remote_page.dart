@@ -1630,6 +1630,7 @@ class RdpTunnelPage extends StatefulWidget {
   final bool? isSharedPassword;
   final bool forceRelay;
   final String loginMethod;
+  final String? hostname;
 
   const RdpTunnelPage({
     Key? key,
@@ -1638,6 +1639,7 @@ class RdpTunnelPage extends StatefulWidget {
     this.isSharedPassword,
     this.forceRelay = false,
     this.loginMethod = '',
+    this.hostname,
   }) : super(key: key);
 
   @override
@@ -1833,7 +1835,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       }
       if (l.contains('Exit io_loop') ||
           (l.contains('port forward (:') && l.contains('exit'))) {
-        stage = '隧道会话已退出，请点下方 Restart 重建';
+        stage = '隧道会话已退出，请点下方「重启」重建';
         color = Colors.red;
         break;
       }
@@ -1872,34 +1874,69 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
     }
   }
 
+  String get _targetHostname => (widget.hostname ?? '').trim();
+
+  Future<void> _copyText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) showToast('已复制 $text');
+  }
+
   Future<void> _copyDiagnostics() async {
     final header = [
-      'RDP Tunnel diagnostics',
-      'ID: ${widget.id}',
-      'Local: 127.0.0.1:$_localPort',
-      'Listening: $_listening',
-      'Forward: $_remoteHost:$_remotePort',
-      'Stage: $_stage',
-      'Log: $_logPath',
-      '--- recent log ---',
+      'RDP 隧道诊断',
+      '设备 ID: ${widget.id}',
+      '本地端口: 127.0.0.1:$_localPort',
+      '监听状态: $_listening',
+      '转发目标: $_remoteHost:$_remotePort',
+      '目标计算机名: ${_targetHostname.isEmpty ? "未知" : _targetHostname}',
+      '当前阶段: $_stage',
+      '日志路径: $_logPath',
+      '--- 最近日志 ---',
     ].join('\n');
     await Clipboard.setData(
         ClipboardData(text: '$header\n${_diagLines.join('\n')}'));
-    if (mounted) showToast('Diagnostics copied');
+    if (mounted) showToast('诊断已复制');
   }
 
-  Widget _infoRow(String label, String value, {Color? valueColor}) {
+  Widget _copyRow(String label, String value, {bool enabled = true}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 13))),
-          Expanded(
-            child: Text(value,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
-                    color: valueColor)),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).textTheme.bodySmall?.color)),
+                  Text(value,
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          fontFamily: 'monospace')),
+                ],
+              ),
+            ),
+            OutlinedButton.icon(
+              icon: Icon(Icons.copy, size: 16),
+              label: Text('复制'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: enabled ? () => _copyText(value) : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1908,7 +1945,10 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
   Widget build(BuildContext context) {
     final listenText = _listening == null
         ? '检测中…'
-        : (_listening! ? 'YES (127.0.0.1:$_localPort)' : 'NO — 隧道未就绪');
+        : (_listening!
+            ? '已监听 (127.0.0.1:$_localPort)'
+            : '未监听 — 隧道未就绪');
+    final hostname = _targetHostname;
     return WillPopScope(
       onWillPop: () async {
         await _closeTunnel();
@@ -1916,7 +1956,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('RDP Tunnel - ${widget.id}'),
+          title: Text('RDP 隧道 - ${widget.id}'),
           leading: IconButton(
             icon: Icon(Icons.arrow_back),
             onPressed: _closeTunnel,
@@ -1924,12 +1964,12 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
           actions: [
             IconButton(
               icon: Icon(Icons.refresh),
-              tooltip: 'Refresh diagnostics',
+              tooltip: '刷新诊断',
               onPressed: _refreshDiagnostics,
             ),
             IconButton(
               icon: Icon(Icons.copy),
-              tooltip: 'Copy diagnostics',
+              tooltip: '复制诊断',
               onPressed: _copyDiagnostics,
             ),
           ],
@@ -1965,13 +2005,52 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                           ],
                         ),
                         SizedBox(height: 8),
-                        _infoRow('Local', '127.0.0.1:$_localPort'),
-                        _infoRow('Listening', listenText,
-                            valueColor: _listening == true
-                                ? Colors.green
-                                : Colors.red),
-                        _infoRow('Forward to', '$_remoteHost:$_remotePort'),
-                        _infoRow('Windows App', 'Connect to 127.0.0.1:$_localPort'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                  width: 88,
+                                  child: Text('监听状态',
+                                      style: TextStyle(fontSize: 13))),
+                              Expanded(
+                                child: Text(listenText,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: _listening == true
+                                            ? Colors.green
+                                            : Colors.red)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                  width: 88,
+                                  child: Text('转发目标',
+                                      style: TextStyle(fontSize: 13))),
+                              Expanded(
+                                child: Text('$_remoteHost:$_remotePort',
+                                    style: TextStyle(fontSize: 13)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 8),
+                        _copyRow('本地转发端口', '127.0.0.1:$_localPort'),
+                        _copyRow('目标计算机名',
+                            hostname.isEmpty ? '等待远端主机名' : hostname,
+                            enabled: hostname.isNotEmpty),
+                        if (hostname.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text('Windows App 用户名填 $hostname\\cyx',
+                                style: TextStyle(fontSize: 11)),
+                          ),
                       ],
                     ),
                   ),
@@ -1979,12 +2058,12 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                 SizedBox(height: 12),
                 Row(
                   children: [
-                    Text('Diagnostics (auto refresh 2s)',
+                    Text('诊断信息（每 2 秒自动刷新）',
                         style: TextStyle(fontWeight: FontWeight.bold)),
                     Spacer(),
                     TextButton.icon(
                       icon: Icon(Icons.restart_alt, size: 18),
-                      label: Text('Restart'),
+                      label: Text('重启'),
                       onPressed: () {
                         _diagTimer?.cancel();
                         _startTunnel().then((_) {
@@ -2007,8 +2086,8 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                         ? Center(
                             child: Text(
                                 _logPath.isEmpty
-                                    ? 'Waiting for Rust log file…'
-                                    : 'Waiting for tunnel events…',
+                                    ? '正在等待 Rust 日志文件…'
+                                    : '正在等待隧道事件…',
                                 style: TextStyle(fontSize: 12)),
                           )
                         : ListView.builder(
@@ -2028,7 +2107,7 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
                 SizedBox(height: 12),
                 ElevatedButton.icon(
                   icon: Icon(Icons.stop),
-                  label: Text('Close Tunnel'),
+                  label: Text('关闭隧道'),
                   onPressed: _closeTunnel,
                 ),
               ],

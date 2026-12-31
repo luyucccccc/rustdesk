@@ -600,10 +600,11 @@ abstract class BasePeerCard extends StatelessWidget {
         peer.platform == kPeerPlatformWindows &&
         !isTcpTunnelingMenuHidden()) {
       menuItems.add(MenuEntryButton<String>(
-        childBuilder: (TextStyle? style) => Text('RDP Tunnel', style: style),
+        childBuilder: (TextStyle? style) => Text('RDP 隧道', style: style),
         proc: () {
           final navigator = Navigator.of(context);
-          connect(navigator.context, peer.id, isTcpTunneling: true);
+          connect(navigator.context, peer.id,
+              isTcpTunneling: true, hostname: peer.hostname);
         },
         padding: menuPadding,
         dismissOnClicked: true,
