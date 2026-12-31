@@ -1847,6 +1847,11 @@ class _RdpTunnelPageState extends State<RdpTunnelPage> {
         color = Colors.amber;
         break;
       }
+      if (l.contains(listenMarker)) {
+        stage = '本地端口已监听，等待 Windows App 连接 127.0.0.1:$_localPort';
+        color = Colors.teal;
+        break;
+      }
     }
     if (stage == '正在初始化远端会话…' && sawHeartbeat) {
       stage = '正在通过 WSS 中继连接远端…';
